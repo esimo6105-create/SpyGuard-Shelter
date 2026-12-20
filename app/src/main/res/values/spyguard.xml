@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SpyGuard screens merged into the Shelter fork (programmatic UI, no XML layouts). -->
+    <style name="Theme.SpyGuard" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0B1220</item>
+        <item name="android:statusBarColor">#0B1220</item>
+        <item name="android:navigationBarColor">#0B1220</item>
+        <item name="android:colorAccent">#4F9CF9</item>
+    </style>
+
+    <string name="spyguard_app_name" translatable="false">SpyGuard</string>
+</resources>
