@@ -58,7 +58,7 @@ object Nav {
 /** Shared dialogs. */
 object Dialogs {
 
-    fun text(ctx: Context, title: String, body: String) {
+    fun text(ctx: Context, title: String, body: String, onClose: (() -> Unit)? = null) {
         val tv = TextView(ctx)
         tv.text = body
         tv.setTextColor(Ui.TEXT)
@@ -70,7 +70,11 @@ object Dialogs {
         AlertDialog.Builder(ctx)
             .setTitle(title)
             .setView(scroll)
-            .setPositiveButton("إغلاق", null)
+            .setPositiveButton("إغلاق") { d, _ ->
+                d.dismiss()
+                onClose?.invoke()
+            }
+            .setOnCancelListener { onClose?.invoke() }
             .show()
     }
 

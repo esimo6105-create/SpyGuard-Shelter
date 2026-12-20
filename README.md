@@ -3,10 +3,11 @@
 > This fork merges **SpyGuard** into Shelter: one APK, two launcher icons (Shelter + SpyGuard), **no INTERNET permission**.
 >
 > - **Lab tab**: live foreground/background activity log, running processes, network sockets, wake locks, recent apps, quick force-stop (root).
-> - **Root provisioning**: creates the work profile without the setup wizard (`pm create-user --managed` → `pm install-existing` → `dpm set-profile-owner`), offered automatically when the normal setup fails.
+> - **Root provisioning + Knox diagnostics**: creates the work profile without the setup wizard (`pm create-user --managed` → `pm install-existing` → `dpm set-profile-owner`), offered automatically when the normal setup fails. If the OS refuses (rooted Samsung + tripped Knox), it shows a full diagnostic report (Magisk settings/modules, LSPosed/KnoxPatch, warranty bit) and can fix Magisk's multiuser settings.
 > - **Root silent isolation**: clone any app into the work profile with `pm install-create/write/commit --user <id>` (fallback to Shelter's interactive installer).
+> - **Guest-space fallback**: when Knox blocks managed profiles, root creates an isolated guest user (`pm create-user --guest`), installs SpyGuard and the cloned apps inside it, and switches into it (`am switch-user`).
 >
-> **Download APK:** [Releases → v1.9.1-spyguard](https://github.com/esimo6105-create/SpyGuard-Shelter/releases/tag/v1.9.1-spyguard)
+> **Download APK:** [Releases → v1.9.2-spyguard](https://github.com/esimo6105-create/SpyGuard-Shelter/releases/tag/v1.9.2-spyguard)
 > **Docs (Arabic):** [SPYGUARD-MERGE.md](SPYGUARD-MERGE.md)
 >
 > Uninstall any previous Shelter (different signature) before installing this APK.

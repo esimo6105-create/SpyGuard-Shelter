@@ -62,6 +62,34 @@ class MainActivity : AppCompatActivity() {
         header.addView(status)
         root.addView(header)
 
+        // Inside the root-only isolated guest space: clear banner + way back to user 0
+        val myUser = GuestSpace.currentUserId()
+        if (myUser != 0) {
+            val banner = LinearLayout(this)
+            banner.orientation = LinearLayout.VERTICAL
+            banner.setBackgroundColor(Ui.CARD2)
+            banner.setPadding(dp(14), dp(10), dp(14), dp(10))
+            banner.addView(Ui.text(this, "أنت داخل مساحة العزل (المستخدم $myUser)", 13.5f, Ui.ACCENT, true))
+            banner.addView(
+                Ui.text(
+                    this,
+                    "كل ما هنا منفصل عن ملفاتك وجهات اتصالك ورسائلك في المستخدم الرئيسي.",
+                    11.5f,
+                    Ui.MUTED
+                )
+            )
+            val back = Ui.button(this, "العودة إلى المستخدم الرئيسي", accent = true)
+            back.setOnClickListener { returnToOwner() }
+            banner.addView(
+                back,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            root.addView(banner)
+        }
+
         // actions
         val actions = LinearLayout(this)
         actions.orientation = LinearLayout.HORIZONTAL
@@ -172,6 +200,28 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun returnToOwner() {
+        io.execute {
+            val out = try {
+                GuestSpace.returnToMain()
+            } catch (t: Throwable) {
+                "ERROR: ${t.message}"
+            }
+            runOnUiThread {
+                if (out == "OK") {
+                    Toast.makeText(this, "جارٍ العودة إلى المستخدم الرئيسي…", Toast.LENGTH_LONG).show()
+                } else {
+                    Dialogs.text(
+                        this,
+                        "العودة إلى المستخدم الرئيسي",
+                        "تعذّر تبديل المستخدم من هنا (الروت غير متاح داخل مساحة الضيف).\n\n" +
+                            "أعد تشغيل الجهاز — سيعود تلقائيًا إلى المستخدم الرئيسي (0).\n\n$out"
+                    )
+                }
+            }
+        }
+    }
+
     private fun refresh() {
         status.text = "جارٍ فحص التطبيقات…"
         io.execute {
@@ -185,6 +235,16 @@ class MainActivity : AppCompatActivity() {
             } catch (t: Throwable) {
                 false
             }
+            val spaceId = if (rootOk) {
+                try {
+                    GuestSpace.spaceUserId()
+                } catch (t: Throwable) {
+                    null
+                }
+            } else {
+                null
+            }
+            val myUser = GuestSpace.currentUserId()
             runOnUiThread {
                 rootAvailable = rootOk
                 apps = scanned
@@ -194,11 +254,14 @@ class MainActivity : AppCompatActivity() {
                     append("${scanned.size} تطبيقًا · ")
                     append("$high بحاجة مراجعة · ")
                     append(if (rootOk) "الروت: متاح ✅" else "الروت: غير متاح (فتح الإعدادات فقط)")
+                    if (myUser != 0) append(" · مساحة العزل ($myUser)")
                 }
                 shieldHolder.removeAllViews()
                 shieldHolder.addView(Screens.shield(this, rootOk, scanned))
                 defenseHolder.removeAllViews()
-                defenseHolder.addView(Screens.defense(this, rootOk))
+                defenseHolder.addView(
+                    Screens.defense(this, rootOk, spaceId, inSpace = myUser != 0, currentUser = myUser)
+                )
                 shieldHolder.visibility = if (currentTab == 1) View.VISIBLE else View.GONE
                 defenseHolder.visibility = if (currentTab == 3) View.VISIBLE else View.GONE
             }

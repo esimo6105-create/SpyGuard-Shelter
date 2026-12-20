@@ -34,7 +34,7 @@ def getVersionName = { ->
         return stdout.toString().trim()
     }
     catch (ignored) {
-        return "1.9.1-spyguard";
+        return "1.9.2-spyguard";
     }
 }
 

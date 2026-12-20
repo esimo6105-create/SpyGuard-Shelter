@@ -15,7 +15,13 @@ object Screens {
 
     private val io = Executors.newSingleThreadExecutor()
 
-    fun defense(activity: Activity, root: Boolean): View {
+    fun defense(
+        activity: Activity,
+        root: Boolean,
+        spaceId: Int? = null,
+        inSpace: Boolean = GuestSpace.inSpace(),
+        currentUser: Int = GuestSpace.currentUserId()
+    ): View {
         val ctx: Context = activity
         val scroll = ScrollView(ctx)
         scroll.setBackgroundColor(Ui.BG)
@@ -120,7 +126,153 @@ object Screens {
             }
             Ui.addRow(card, prov, 0, 8, 0, 0)
 
+            val diagRow = LinearLayout(ctx)
+            diagRow.orientation = LinearLayout.HORIZONTAL
+            val diag = Ui.button(ctx, "تشخيص منع ملف العمل")
+            diag.setOnClickListener {
+                runAsync(activity, "التشخيص") {
+                    val head = "الروت: متاح ✅\n\n"
+                    head + RootProvision.diagnose()
+                }
+            }
+            val magiskFix = Ui.button(ctx, "إصلاح إعدادات Magisk")
+            magiskFix.setOnClickListener {
+                Dialogs.confirm(
+                    ctx,
+                    "إصلاح إعدادات Magisk",
+                    "سيضبط SpyGuard إعدادات Magisk التالية (المطلوبة لملف العمل على سامسونج المروتة):\n\n• Multiuser Mode ← Device Owner Managed\n• Mount Namespace Mode ← Inherit namespace\n\nثم تحتاج إلى إعادة تشغيل الجهاز."
+                ) {
+                    runAsync(activity, "إصلاح إعدادات Magisk") { RootProvision.fixMagiskSettings() }
+                }
+            }
+            diagRow.addView(diag, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            diagRow.addView(magiskFix, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            Ui.addRow(card, diagRow, 0, 6, 0, 0)
+
             Ui.addRow(col, card, 0, 6, 0, 10)
+
+            // Alternative root-only isolation space: guest user (works when Knox blocks work profiles)
+            val gs = Ui.card(ctx)
+            Ui.addRow(gs, Ui.text(ctx, "مساحة العزل البديلة (مستخدم ضيف)", 15f, Ui.TEXT, true))
+            Ui.addRow(
+                gs,
+                Ui.text(
+                    ctx,
+                    "على أجهزة سامسونج المروتة غالبًا يمنع Knox إنشاء ملف عمل (Shelter). هذه مساحة منفصلة تمامًا يُنشئها الروت كمستخدم ضيف: لا ترى ملفاتك ولا جهات اتصالك ولا رسائلك، وتُثبَّت فيها التطبيقات بصمت بالروت.",
+                    12f,
+                    Ui.MUTED
+                ),
+                0, 2, 0, 4
+            )
+            val gsStatus = when {
+                inSpace -> "أنت الآن داخل مساحة العزل (المستخدم $currentUser)."
+                spaceId != null -> "المساحة جاهزة: المستخدم $spaceId."
+                else -> "المساحة غير منشأة بعد."
+            }
+            Ui.addRow(
+                gs,
+                Ui.text(ctx, gsStatus, 12.5f, if (inSpace || spaceId != null) Ui.LOW else Ui.MED, true),
+                0, 0, 0, 6
+            )
+
+            if (inSpace) {
+                val back = Ui.button(ctx, "العودة إلى المستخدم الرئيسي", accent = true)
+                back.setOnClickListener {
+                    io.execute {
+                        val out = try {
+                            GuestSpace.returnToMain()
+                        } catch (t: Throwable) {
+                            "ERROR: ${t.message}"
+                        }
+                        activity.runOnUiThread {
+                            if (out == "OK") {
+                                Toast.makeText(activity, "جارٍ العودة إلى المستخدم الرئيسي…", Toast.LENGTH_LONG).show()
+                            } else {
+                                Dialogs.text(
+                                    activity,
+                                    "العودة إلى المستخدم الرئيسي",
+                                    "تعذّر تبديل المستخدم من هنا (الروت غير متاح داخل مساحة الضيف).\n\n" +
+                                        "أعد تشغيل الجهاز — سيعود تلقائيًا إلى المستخدم الرئيسي (0).\n\n$out"
+                                )
+                            }
+                        }
+                    }
+                }
+                Ui.addRow(gs, back, 0, 2, 0, 0)
+            } else {
+                val prep = Ui.button(
+                    ctx,
+                    if (spaceId != null) "إصلاح / تجهيز مساحة العزل" else "إنشاء مساحة العزل (ضيف)",
+                    accent = spaceId == null
+                )
+                prep.setOnClickListener {
+                    Dialogs.confirm(
+                        ctx,
+                        "مساحة العزل (مستخدم ضيف)",
+                        "سينفّذ SpyGuard بالروت:\npm create-user --guest SpyGuard\nam start-user -w <id>\npm install-existing --user <id> net.typeblog.shelter\n\n" +
+                            "ملاحظة: سيُضبط Magisk على «User Independent» ويُثبَّت تطبيق Magisk داخل المساحة إن أمكن، حتى يعمل الروت وزر العودة داخل مساحة العزل."
+                    ) {
+                        runAsync(activity, "مساحة العزل", reload = true) {
+                            val out = GuestSpace.ensureSpace()
+                            if (out.startsWith("OK")) {
+                                "تم ✅ مساحة العزل جاهزة.\n\n$out\n\nاضغط «الدخول إلى مساحة العزل» ثم ثبّت/عزل ما تريد، أو اضغط «عزل» على أي تطبيق من تبويب الدرع."
+                            } else {
+                                out
+                            }
+                        }
+                    }
+                }
+                Ui.addRow(gs, prep, 0, 4, 0, 0)
+
+                val enter = Ui.button(ctx, "الدخول إلى مساحة العزل")
+                enter.isEnabled = spaceId != null
+                enter.setOnClickListener {
+                    val id = spaceId ?: return@setOnClickListener
+                    Dialogs.confirm(
+                        ctx,
+                        "الدخول إلى مساحة العزل",
+                        "سينتقل الهاتف إلى المستخدم الضيف ($id) حيث التطبيقات المعزولة.\n\n" +
+                            "للعودة: افتح SpyGuard داخل المساحة واضغط «العودة إلى المستخدم الرئيسي»، أو أعد تشغيل الجهاز.\n\n" +
+                            "(قد تستغرق الشاشة ثانية أو ثانيتين للتبديل.)"
+                    ) {
+                        io.execute {
+                            val out = try {
+                                GuestSpace.enter(id)
+                            } catch (t: Throwable) {
+                                "ERROR: ${t.message}"
+                            }
+                            activity.runOnUiThread {
+                                if (out != "OK") {
+                                    Dialogs.text(
+                                        activity,
+                                        "تعذّر الدخول إلى مساحة العزل",
+                                        out.ifBlank { "خطأ غير معروف" }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Ui.addRow(gs, enter, 0, 6, 0, 0)
+
+                if (spaceId != null) {
+                    val del = Ui.button(ctx, "حذف مساحة العزل")
+                    del.setOnClickListener {
+                        Dialogs.confirm(
+                            ctx,
+                            "حذف مساحة العزل",
+                            "سيتم حذف المستخدم الضيف ($spaceId) وكل التطبيقات والبيانات داخله نهائيًا."
+                        ) {
+                            runAsync(activity, "حذف مساحة العزل", reload = true) {
+                                val out = GuestSpace.remove(spaceId)
+                                if (out.startsWith("OK")) "تم حذف مساحة العزل ✅" else out
+                            }
+                        }
+                    }
+                    Ui.addRow(gs, del, 0, 6, 0, 0)
+                }
+            }
+            Ui.addRow(col, gs, 0, 0, 0, 10)
         }
 
         val tip = Ui.card(ctx)
@@ -319,7 +471,7 @@ object Screens {
             shelter,
             Ui.text(
                 ctx,
-                "Shelter مدمج الآن في هذا التطبيق: من تفاصيل أي تطبيق اضغط «عزل في Shelter» ليُثبَّت داخل ملف العمل المعزول (بلا جهات اتصال، بلا ملفات، بلا رسائل). عند عدم الحاجة أوقف ملف العمل بالكامل من إعدادات النظام.",
+                "Shelter مدمج الآن في هذا التطبيق: من تفاصيل أي تطبيق اضغط «عزل في Shelter» ليُثبَّت داخل ملف العمل المعزول (بلا جهات اتصال، بلا ملفات، بلا رسائل). إن كان النظام يمنع ملف العمل (Knox في سامسونج المروتة) يُثبَّت التطبيق تلقائيًا في «مساحة العزل البديلة» (مستخدم ضيف) بالروت — تجدها في تبويب الدفاع.",
                 12f,
                 Ui.MUTED
             ),
@@ -341,9 +493,9 @@ object Screens {
                         Dialogs.confirm(
                             ctx,
                             "عزل ${a.label}",
-                            "سيُثبَّت التطبيق داخل ملف العمل المعزول في Shelter.\nمع الروت يتم التثبيت مباشرة وبصمت، وبدونه يُفتح Shelter لإكماله."
+                            "سيُثبَّت التطبيق داخل مساحة العزل.\n• مع الروت: تثبيت صامت في ملف العمل (Shelter)، أو في «مساحة العزل البديلة» (مستخدم ضيف) إن كان النظام يمنع ملف العمل مثل سامسونج المروتة.\n• بدون روت: يُفتح Shelter لإكمال التثبيت عبر مثبّت أندرويد."
                         ) {
-                            runAsync(activity, "عزل ${a.label} في ملف العمل") {
+                            runAsync(activity, "عزل ${a.label}") {
                                 ShelterBridge.isolateSmart(ctx, a.pkg)
                             }
                         }
@@ -379,14 +531,16 @@ object Screens {
         return scroll
     }
 
-    private fun runAsync(activity: Activity, title: String, block: () -> String) {
+    private fun runAsync(activity: Activity, title: String, reload: Boolean = false, block: () -> String) {
         io.execute {
             val out = try {
                 block().ifBlank { "لا توجد مخرجات." }
             } catch (t: Throwable) {
                 "ERROR: ${t.message}"
             }
-            activity.runOnUiThread { Dialogs.text(activity, title, out) }
+            activity.runOnUiThread {
+                Dialogs.text(activity, title, out, if (reload) ({ activity.recreate() }) else null)
+            }
         }
     }
 }

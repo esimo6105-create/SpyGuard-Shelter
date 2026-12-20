@@ -62,7 +62,47 @@ dpm set-profile-owner --user <id> net.typeblog.shelter/.receivers.ShelterDeviceA
 
 4. بعدها يضبط `PREF_HAS_SETUP=true` ويستدعي `bindServices()` — فيبدأ Shelter بالعمل مباشرة مع ملف العمل الجديد، ويبدأ `DummyActivity` داخل الملف بفرض السياسات (`enforceWorkProfilePolicies`) وربط الخدمة.
 
-إن لم يكن الروت متاحًا أو فشل أي أمر، تظهر رسالة الخطأ كما هي ويعود الخيار لمعالج الإعداد العادي.
+إن فشل `pm create-user` يجرب `provision()` تلقائيًا خطوتين إضافيتين (`resetprop fw.max_users 4` ثم `setenforce 0` مؤقتًا)، وإن استمر الفشل يعرض **تقرير تشخيص كامل** بدلًا من رسالة الخطأ وحدها.
+
+## سامسونج المروتة + Knox («couldn't create User»)
+
+عند كسر حماية Knox بالروت (warranty bit = 1) يمنع نظام سامسونج نفسه إنشاء **ملف عمل مُدار**، فيفشل Shelter وIsland وSpyGuard بالخطأ نفسه:
+
+```
+Error: couldn't create User.
+FAILED: work profile was not created
+```
+
+هذا **قيد من نظام التشغيل وليس خطأً في التطبيق**. الحلّان المدعومان في التطبيق:
+
+### 1) تفعيل ملف العمل الحقيقي (Shelter) — يحتاج خطوات من المستخدم
+
+- **إصلاح إعدادات Magisk** (زر في تبويب الدفاع، أو يدويًا من إعدادات Magisk):
+  - Multiuser Mode ← **Device Owner Managed** (`multiuser_mode = 1`)
+  - Mount Namespace Mode ← **Inherit namespace** (`mnt_ns = 1`)
+  - ثم إعادة تشغيل الجهاز.
+- تثبيت **LSPosed (Zygisk)** + وحدة **KnoxPatch** (+ Enhancer إن أمكن)، تفعيل KnoxPatch من LSPosed بالنطاق الموصى به، ثم إعادة التشغيل.
+- الروابط:
+  - الشرح: <https://xdaforums.com/t/shelter-island-insular-work-profile-on-rooted-samsung-phone.4562273>
+  - KnoxPatch: <https://github.com/salvogiangri/KnoxPatch/releases>
+  - LSPosed: <https://github.com/LSPosed/LSPosed/releases>
+- بعدها اضغط **«إعداد ملف العمل بالروت»** مرة أخرى.
+
+زر **«تشخيص منع ملف العمل»** في تبويب الدفاع يعرض: الجهاز والإصدار، `pm get-max-users`، `pm list users`، warranty bit / Knox، إصدار Magisk وإعداداته ووحداته، هل LSPosed وKnoxPatch مثبّتان، ثم الخطوات والروابط.
+
+### 2) مساحة العزل البديلة: مستخدم ضيف (تعمل فورًا بالروت، بدون KnoxPatch)
+
+سامسونج تسمح بإنشاء **مستخدم ضيف** حتى مع Knox المكسور. يضيف `GuestSpace.kt` مساحة عزل كاملة بالروت:
+
+1. `pm create-user --guest SpyGuard` (أو إعادة استخدام ضيف موجود).
+2. `am start-user -w <id>` ثم تثبيت SpyGuard داخل المساحة: `pm install-existing --user <id> net.typeblog.shelter` (وإن فشل: نسخ APK بجلسة `pm install-create/write/commit --user <id>`).
+3. تجهيز الروت داخل المساحة (إن وُجد Magisk): تثبيت تطبيق Magisk Manager في المستخدم الضيف وضبط `multiuser_mode = 2` (User Independent) لتظهر نافذة منح الروت داخل المساحة.
+4. **عزل أي تطبيق**: «عزل في Shelter» أو «أسرع عزل» في تبويب الدرع → عند غياب ملف العمل يُنشئ/يستخدم المستخدم الضيف ويثبّت التطبيق داخله بصمت عبر `ShelterBridge.isolateWithRoot(pkg, guestId)`.
+5. **الدخول**: SpyGuard ← الدفاع ← «الدخول إلى مساحة العزل» (`am switch-user <id>`).
+6. **الخروج**: داخل المساحة افتح SpyGuard ← زر **«العودة إلى المستخدم الرئيسي»** (`am switch-user 0`)، وإن لم يتوفر الروت داخل الضيف أعد تشغيل الجهاز (يعود تلقائيًا إلى المستخدم 0).
+7. **الحذف**: SpyGuard ← الدفاع ← «حذف مساحة العزل» (`am force-stop` للمستخدم ثم `pm remove-user`).
+
+المستخدم الضيف مساحة منفصلة تمامًا: تطبيقاته لا ترى ملفات المستخدم الرئيسي ولا جهات اتصاله ولا رسائله ولا حساباته. الفرق عن ملف العمل أن Shelter لا يدير التطبيقات داخله (لا توجد خدمة ملف عمل)، بل SpyGuard نفسه المثبّت داخل المساحة. بعض إصدارات One UI الحديثة جدًا قد تمنع إنشاء الضيف أيضًا؛ في هذه الحالة يظهر الخطأ وتحتاج طريق KnoxPatch أعلاه.
 
 ## الملفات المضافة / المعدلة
 
@@ -70,7 +110,8 @@ dpm set-profile-owner --user <id> net.typeblog.shelter/.receivers.ShelterDeviceA
 
 - `app/src/main/java/com/spyguard/app/*.kt` — 13 ملف SpyGuard +:
   - `ShelterBridge.kt` — جسر العزل (تفاعلي + صامت بالروت + اكتشاف ملف العمل)
-  - `RootProvision.kt` — إنشاء/إصلاح ملف العمل بالروت
+  - `RootProvision.kt` — إنشاء/إصلاح ملف العمل بالروت + التشخيص + إصلاح إعدادات Magisk
+  - `GuestSpace.kt` — مساحة العزل البديلة (مستخدم ضيف): إنشاء، تثبيت تطبيقات، دخول/خروج، حذف
   - `Lab.kt` — تبويب المختبر (المراقبة الحية + الفحص الشامل + الإيقاف القسري)
 - `app/src/main/res/drawable/ic_spyguard.xml` — أيقونة SpyGuard
 - `app/src/main/res/values/spyguard.xml` — ثيم `Theme.SpyGuard` واسم التطبيق
@@ -82,6 +123,9 @@ dpm set-profile-owner --user <id> net.typeblog.shelter/.receivers.ShelterDeviceA
 **معدّلة:**
 
 - `app/src/main/AndroidManifest.xml` — إذن `QUERY_ALL_PACKAGES` (لفحص كل التطبيقات) + أنشطة SpyGuard
+- `app/src/main/java/com/spyguard/app/ShelterBridge.kt` — `isolateSmart` يجرّب: ملف العمل بالروت ← مساحة الضيف بالروت ← Shelter التفاعلي
+- `app/src/main/java/com/spyguard/app/MainActivity.kt` — شريط «أنت داخل مساحة العزل» + زر العودة عند تشغيل SpyGuard داخل المستخدم الضيف
+- `app/src/main/java/com/spyguard/app/Screens.kt` — بطاقة مساحة العزل + أزرار التشخيص وإصلاح إعدادات Magisk
 - `app/src/main/java/net/typeblog/shelter/ui/MainActivity.java` — استقبال `EXTRA_ISOLATE_PACKAGE`، `consumePendingIsolate()`، وعرض خيار الإعداد بالروت عند فشل المعالج أو غياب ملف العمل
 - `app/src/main/java/net/typeblog/shelter/ui/AppListFragment.java` — `isolatePackage(pkg)` وتنفيذ الطلب المعلّق بعد تحديث القائمة
 - `app/src/main/res/values/strings.xml` و `values-ar/strings.xml` — رسائل العزل والإعداد بالروت

@@ -33,8 +33,12 @@ object ShelterBridge {
         }
     }
 
-    /** Cloning into the work profile only makes sense from the main profile. */
-    fun canIsolate(ctx: Context): Boolean = !inWorkProfile(ctx)
+    /**
+     * Cloning into the work profile / guest space only makes sense from the
+     * owner user (0). Inside a work profile or the guest space there is nothing
+     * to isolate into, so the isolation buttons are hidden there.
+     */
+    fun canIsolate(ctx: Context): Boolean = !inWorkProfile(ctx) && GuestSpace.currentUserId() == 0
 
     /**
      * Opens Shelter and asks it to clone [pkg] into the work profile. The actual
@@ -101,6 +105,9 @@ object ShelterBridge {
     /**
      * Best available isolation path:
      *  - root + work profile found -> silent clone with root `pm`
+     *  - root + NO work profile (e.g. rooted Samsung with tripped Knox, where the
+     *    OS refuses to create one) -> create/reuse the isolated guest space and
+     *    install the app there silently with root
      *  - otherwise -> open Shelter and let it install through PackageInstaller
      */
     fun isolateSmart(ctx: Context, pkg: String): String {
@@ -122,6 +129,34 @@ object ShelterBridge {
                 return "تعذّر النسخ المباشر بالروت:\n$out\n\n" +
                     if (opened) "تم فتح Shelter لإكمال النسخ يدويًا."
                     else "وتعذّر فتح Shelter."
+            }
+
+            if (GuestSpace.currentUserId() == 0) {
+                // No managed work profile: fall back to the root-only guest space
+                val ensure = try {
+                    GuestSpace.ensureSpace()
+                } catch (t: Throwable) {
+                    "ERROR: ${t.message}"
+                }
+                if (ensure.startsWith("OK")) {
+                    val gid = GuestSpace.spaceUserId()
+                    if (gid != null) {
+                        val out = GuestSpace.installApp(gid, pkg)
+                        if (out.startsWith("SUCCESS")) {
+                            return "✅ لا يوجد ملف عمل على هذا الجهاز (Knox في سامسونج يمنع إنشاؤه)، " +
+                                "لذا استُخدمت مساحة العزل البديلة (المستخدم الضيف $gid).\n\n" +
+                                "تم تثبيت $pkg بصمت داخل المساحة المعزولة، ولا يرى ملفاتك ولا جهات اتصالك ولا رسائلك.\n\n" +
+                                "للدخول إليها وتشغيل التطبيق: SpyGuard ← الدفاع ← «الدخول إلى مساحة العزل».\n\n" +
+                                "سجل التجهيز:\n$ensure"
+                        }
+                        if (out == "ALREADY_INSTALLED") {
+                            return "✅ $pkg مثبّت أصلًا في مساحة العزل (المستخدم الضيف $gid).\n\n" +
+                                "للدخول إليها: SpyGuard ← الدفاع ← «الدخول إلى مساحة العزل»."
+                        }
+                        return "تعذّر تثبيت $pkg في مساحة العزل:\n$out\n\nسجل التجهيز:\n$ensure"
+                    }
+                }
+                return "ملف العمل غير متاح (يمنعه النظام على هذا الجهاز)، وتعذّر تجهيز مساحة الضيف:\n\n$ensure"
             }
         }
         return if (isolate(ctx, pkg)) {
