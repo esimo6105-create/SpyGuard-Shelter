@@ -3,6 +3,15 @@
     <string name="first_run_alert">أنت على وشك إعداد العازل.\n\nيعتمد هذا التطبيق على ميزة ملف العمل في أندرويد لعزل التطبيقات. إذا كنت تستخدم نسخة أندرويد معدله او مخصصه بصانع الهاتف (مثل MIUI) ، يجب عليك الآن الخروج و عدم استخدام هذا التطبيق.\n\nإذا اخترت المتابعة ، فسيقوم العازل بإعداد ملف العمل.\n\nإذا كنت مطورًا وترغب في جعل العازل يعمل على الأجهزة غير المتوافقة مثل MIUI ، فإن طلبات التعديل تكون دائمًا موضع ترحيب. المطور غير مسؤول إطلاقًا في حالة حدوث مشكله بجهازك غير متوافق.</string>
     <string name="first_run_alert_cancel">وداعًا</string>
     <string name="spyguard_isolate_not_found">SpyGuard: لم أجد التطبيق في الملف الرئيسي، لا يمكن عزله.</string>
+    <string name="spyguard_root_setup_title">إعداد ملف العمل بالروت</string>
+    <string name="spyguard_root_setup_body">يستطيع SpyGuard إنشاء ملف العمل مباشرة بصلاحيات الروت بدون معالج الإعداد:\n\npm create-user --profileOf 0 --managed ShelterWork\npm install-existing --user &lt;id&gt; net.typeblog.shelter\ndpm set-profile-owner --user &lt;id&gt; net.typeblog.shelter/.receivers.ShelterDeviceAdminReceiver\n\nوبعدها يعمل العازل فورًا.</string>
+    <string name="spyguard_root_setup_run">إعداد الآن (روت)</string>
+    <string name="spyguard_root_setup_wizard">معالج الإعداد العادي</string>
+    <string name="spyguard_root_setup_running">جارٍ إنشاء ملف العمل بالروت…</string>
+    <string name="spyguard_root_setup_ok">ملف العمل جاهز ✅</string>
+    <string name="spyguard_root_setup_failed">فشل الإعداد بالروت</string>
+    <string name="spyguard_root_setup_missing">لم يُعثر على ملف العمل رغم أن الإعداد مسجّل كمكتمل.</string>
+    <string name="spyguard_root_setup_incomplete">لم يكتمل الإعداد العادي (أُلغي أو فشل).</string>
     <string name="first_run_alert_continue">إكمال</string>
     <string name="device_admin_desc">خدمة عزل التطبيقات</string>
     <string name="device_admin_explanation">يحتاج العازل إلى أن يصبح مسؤول الجهاز من أجل تنفيذ مهام العزل الخاصة به.</string>

@@ -31,6 +31,8 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import com.spyguard.app.RootProvision;
+
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.ShelterApplication;
 import net.typeblog.shelter.services.IAppInstallCallback;
@@ -75,6 +77,9 @@ public class MainActivity extends AppCompatActivity {
 
     // Package that SpyGuard asked us to clone into the work profile (consumed once)
     private String mPendingIsolate = null;
+
+    // Root provisioning dialog shown already? (avoid looping when the user declines)
+    private boolean mRootSetupOffered = false;
 
     // Show all applications or not
     // default to false
@@ -153,10 +158,67 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupWizardCb(Boolean result) {
-        if (result)
+        if (result) {
             init();
-        else
+        } else if (RootProvision.available() && !mRootSetupOffered) {
+            // Normal setup was cancelled or failed: on rooted devices we can still
+            // create the work profile directly with root.
+            offerRootSetup(getString(R.string.spyguard_root_setup_incomplete));
+        } else {
             finish();
+        }
+    }
+
+    // Offer the fast root-based provisioning when the normal setup did not complete
+    private void offerRootSetup(String reason) {
+        if (mRootSetupOffered || !RootProvision.available()) {
+            finish();
+            return;
+        }
+        mRootSetupOffered = true;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.spyguard_root_setup_title)
+                .setMessage(reason + "\n\n" + getString(R.string.spyguard_root_setup_body))
+                .setPositiveButton(R.string.spyguard_root_setup_run, (d, w) -> runRootSetup())
+                .setNegativeButton(R.string.spyguard_root_setup_wizard, (d, w) -> {
+                    mRootSetupOffered = false;
+                    mStartSetup.launch(null);
+                })
+                .setOnCancelListener(d -> finish())
+                .show();
+    }
+
+    private void runRootSetup() {
+        final android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
+        progress.setMessage(getString(R.string.spyguard_root_setup_running));
+        progress.setCancelable(false);
+        progress.show();
+        new Thread(() -> {
+            final String log = RootProvision.provision();
+            runOnUiThread(() -> {
+                try {
+                    progress.dismiss();
+                } catch (Exception ignored) {
+                    // Activity might already be gone
+                }
+                if (log.startsWith("OK")) {
+                    Toast.makeText(this, R.string.spyguard_root_setup_ok, Toast.LENGTH_LONG).show();
+                    mRootSetupOffered = false;
+                    try {
+                        SettingsManager.getInstance().applyAll();
+                    } catch (Exception ignored) {
+                        // Not fatal
+                    }
+                    bindServices();
+                } else {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.spyguard_root_setup_failed)
+                            .setMessage(log)
+                            .setPositiveButton(android.R.string.ok, (d, w) -> finish())
+                            .show();
+                }
+            });
+        }, "spyguard-root-provision").start();
     }
 
     private void bindServices() {
@@ -192,7 +254,11 @@ public class MainActivity extends AppCompatActivity {
             // in the first place.
             mStorage.setBoolean(LocalStorageManager.PREF_HAS_SETUP, false);
             Toast.makeText(this, getString(R.string.work_profile_not_found), Toast.LENGTH_LONG).show();
-            finish();
+            if (RootProvision.available() && !mRootSetupOffered) {
+                offerRootSetup(getString(R.string.spyguard_root_setup_missing));
+            } else {
+                finish();
+            }
             return;
         }
         mTryStartWorkService.launch(intent);
@@ -209,7 +275,12 @@ public class MainActivity extends AppCompatActivity {
             // to start again.
             Toast.makeText(this,
                     getString(R.string.work_mode_disabled), Toast.LENGTH_LONG).show();
-            finish();
+            if (RootProvision.available() && !mRootSetupOffered) {
+                // On rooted devices try to bring the work profile back with root
+                offerRootSetup(getString(R.string.work_mode_disabled));
+            } else {
+                finish();
+            }
         }
     }
 

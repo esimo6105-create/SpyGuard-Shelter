@@ -100,6 +100,26 @@ object Screens {
             row2.addView(a11y, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             Ui.addRow(card, row2, 0, 8, 0, 0)
 
+            // Root provisioning of Shelter's work profile (no setup wizard needed)
+            val prov = Ui.button(ctx, "إعداد ملف العمل بالروت", accent = true)
+            prov.setOnClickListener {
+                Dialogs.confirm(
+                    ctx,
+                    "إعداد ملف العمل بالروت",
+                    "سينشئ SpyGuard ملف عمل مُدار (ShelterWork) ويثبّت العازل بداخله ويجعله مالك الملف — كل ذلك بالروت وبدون معالج الإعداد.\n\nبعدها افتح أيقونة Shelter (أو أعد فتحها) لإدارة التطبيقات المعزولة."
+                ) {
+                    runAsync(activity, "إعداد ملف العمل بالروت") {
+                        val out = RootProvision.provision()
+                        if (out.startsWith("OK")) {
+                            "تم ✅ ملف العمل جاهز الآن.\nافتح أيقونة Shelter لإدارة التطبيقات المعزولة.\n\n$out"
+                        } else {
+                            out
+                        }
+                    }
+                }
+            }
+            Ui.addRow(card, prov, 0, 8, 0, 0)
+
             Ui.addRow(col, card, 0, 6, 0, 10)
         }
 

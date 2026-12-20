@@ -29,8 +29,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var list: RecyclerView
     private lateinit var defenseHolder: FrameLayout
     private lateinit var shieldHolder: FrameLayout
+    private lateinit var labHolder: FrameLayout
     private lateinit var guide: View
     private lateinit var tabs: List<Button>
+    private var lab: Lab.Live? = null
 
     private var apps: List<AppInfo> = emptyList()
     private var rootAvailable = false
@@ -93,18 +95,23 @@ class MainActivity : AppCompatActivity() {
 
         val tabApps = Ui.button(this, "التطبيقات", accent = true)
         val tabShield = Ui.button(this, "الدرع")
+        val tabLab = Ui.button(this, "المختبر")
         val tabDefense = Ui.button(this, "الدفاع")
         val tabGuide = Ui.button(this, "الدليل")
         tabApps.setOnClickListener { selectTab(0) }
         tabShield.setOnClickListener { selectTab(1) }
-        tabDefense.setOnClickListener { selectTab(2) }
-        tabGuide.setOnClickListener { selectTab(3) }
-        tabRow.addView(tabApps, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        tabRow.addView(tabShield, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        tabRow.addView(tabDefense, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        tabRow.addView(tabGuide, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        tabLab.setOnClickListener { selectTab(2) }
+        tabDefense.setOnClickListener { selectTab(3) }
+        tabGuide.setOnClickListener { selectTab(4) }
+        for (b in listOf(tabApps, tabShield, tabLab, tabDefense, tabGuide)) {
+            b.textSize = 11.5f
+            b.setPadding(dp(2), dp(4), dp(2), dp(4))
+            b.minWidth = 0
+            b.minimumWidth = 0
+            tabRow.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
         root.addView(tabRow)
-        tabs = listOf(tabApps, tabShield, tabDefense, tabGuide)
+        tabs = listOf(tabApps, tabShield, tabLab, tabDefense, tabGuide)
 
         // content
         val content = FrameLayout(this)
@@ -120,6 +127,9 @@ class MainActivity : AppCompatActivity() {
         shieldHolder = FrameLayout(this)
         content.addView(shieldHolder, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
+        labHolder = FrameLayout(this)
+        content.addView(labHolder, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
         defenseHolder = FrameLayout(this)
         content.addView(defenseHolder, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
@@ -133,14 +143,33 @@ class MainActivity : AppCompatActivity() {
         currentTab = index
         list.visibility = if (index == 0) View.VISIBLE else View.GONE
         shieldHolder.visibility = if (index == 1) View.VISIBLE else View.GONE
-        defenseHolder.visibility = if (index == 2) View.VISIBLE else View.GONE
-        guide.visibility = if (index == 3) View.VISIBLE else View.GONE
+        labHolder.visibility = if (index == 2) View.VISIBLE else View.GONE
+        defenseHolder.visibility = if (index == 3) View.VISIBLE else View.GONE
+        guide.visibility = if (index == 4) View.VISIBLE else View.GONE
         tabs.forEachIndexed { i, b ->
             b.backgroundTintList = android.content.res.ColorStateList.valueOf(
                 if (i == index) Ui.ACCENT else Ui.CARD2
             )
             b.setTextColor(if (i == index) 0xFF06121F.toInt() else Ui.TEXT)
         }
+        if (index == 2) {
+            if (lab == null) {
+                val l = Lab.Live(this, { apps }) { rootAvailable }
+                lab = l
+                labHolder.addView(
+                    l.view,
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                )
+            }
+            lab?.start()
+        } else {
+            lab?.stop()
+        }
+    }
+
+    override fun onDestroy() {
+        lab?.stop()
+        super.onDestroy()
     }
 
     private fun refresh() {
@@ -171,7 +200,7 @@ class MainActivity : AppCompatActivity() {
                 defenseHolder.removeAllViews()
                 defenseHolder.addView(Screens.defense(this, rootOk))
                 shieldHolder.visibility = if (currentTab == 1) View.VISIBLE else View.GONE
-                defenseHolder.visibility = if (currentTab == 2) View.VISIBLE else View.GONE
+                defenseHolder.visibility = if (currentTab == 3) View.VISIBLE else View.GONE
             }
         }
     }

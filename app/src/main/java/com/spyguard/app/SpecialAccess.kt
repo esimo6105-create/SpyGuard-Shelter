@@ -38,7 +38,7 @@ object SpecialAccess {
                 usageAccess = checkOp(appOps, AppOpsManager.OPSTR_GET_USAGE_STATS, uid, pkg),
                 overlay = checkOp(appOps, AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, uid, pkg),
                 installUnknown = if (Build.VERSION.SDK_INT >= 26)
-                    checkOp(appOps, AppOpsManager.OPSTR_REQUEST_INSTALL_PACKAGES, uid, pkg) else false,
+                    checkOp(appOps, "android:request_install_packages", uid, pkg) else false,
                 cameraOp = checkOp(appOps, AppOpsManager.OPSTR_CAMERA, uid, pkg),
                 micOp = checkOp(appOps, AppOpsManager.OPSTR_RECORD_AUDIO, uid, pkg),
                 locationOp = checkOp(appOps, AppOpsManager.OPSTR_FINE_LOCATION, uid, pkg)

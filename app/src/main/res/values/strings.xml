@@ -2,6 +2,15 @@
     <string name="app_name" translatable="false">Shelter</string>
     <string name="first_run_alert_cancel">Bye</string>
     <string name="spyguard_isolate_not_found">SpyGuard: app not found in the main profile, cannot isolate.</string>
+    <string name="spyguard_root_setup_title">Work profile setup with root</string>
+    <string name="spyguard_root_setup_body">SpyGuard can create the work profile directly with root, without the setup wizard:\n\npm create-user --profileOf 0 --managed ShelterWork\npm install-existing --user &lt;id&gt; net.typeblog.shelter\ndpm set-profile-owner --user &lt;id&gt; net.typeblog.shelter/.receivers.ShelterDeviceAdminReceiver\n\nThen Shelter is ready immediately.</string>
+    <string name="spyguard_root_setup_run">Set up now (root)</string>
+    <string name="spyguard_root_setup_wizard">Normal setup wizard</string>
+    <string name="spyguard_root_setup_running">Creating the work profile with root…</string>
+    <string name="spyguard_root_setup_ok">Work profile is ready ✅</string>
+    <string name="spyguard_root_setup_failed">Root setup failed</string>
+    <string name="spyguard_root_setup_missing">The work profile was not found even though setup is marked as complete.</string>
+    <string name="spyguard_root_setup_incomplete">The normal setup did not finish (cancelled or failed).</string>
     <string name="first_run_alert_continue">Continue</string>
     <string name="device_admin_label" translatable="false">Shelter</string>
     <string name="device_admin_desc">App Isolation Service</string>
